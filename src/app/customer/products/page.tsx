@@ -1,0 +1,5 @@
+import { CustomerProducts } from "@/components/customer-products";
+
+export default function CustomerProductsPage() {
+  return <CustomerProducts />;
+}

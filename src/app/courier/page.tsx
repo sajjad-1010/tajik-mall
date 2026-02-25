@@ -1,11 +1,8 @@
-import { RoleDashboard } from "@/components/role-dashboard";
+import { CourierDashboard } from "@/components/courier-dashboard";
+import { requireDashboardAccess } from "@/lib/access";
 
-export default function CourierPage() {
-  return (
-    <RoleDashboard
-      role="courier"
-      title="Courier Dashboard"
-      endpoint="/api/courier/deliveries"
-    />
-  );
+export default async function CourierPage() {
+  await requireDashboardAccess("courier");
+
+  return <CourierDashboard />;
 }

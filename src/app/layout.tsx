@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Kala Tech MVP",
+  title: "Tajik Mall MVP",
   description: "MVP ecommerce foundation with customer, vendor, and courier roles",
 };
 

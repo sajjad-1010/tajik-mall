@@ -1,46 +1,57 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { updateOrderStatus } from "@/lib/mock-data";
-import { getRoleFromRequest } from "@/lib/rbac";
-import { OrderStatus } from "@/lib/types";
+import { getCurrentUser } from "@/lib/auth";
+import { isOrderStatus, updateOrderStatus } from "@/lib/orders";
 
-const validStatuses: OrderStatus[] = [
-  "pending",
-  "accepted",
-  "packed",
-  "out_for_delivery",
-  "delivered",
-];
+type Body = {
+  status?: string;
+};
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const role = getRoleFromRequest(request);
-  if (role === "guest") {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const body = (await request.json()) as Body;
+  if (!body.status || !isOrderStatus(body.status)) {
+    return NextResponse.json({ error: "Invalid status value." }, { status: 400 });
+  }
+
+  const result = await updateOrderStatus({
+    orderId: id,
+    actor: user,
+    nextStatus: body.status,
+  });
+
+  if (result.type === "not_found") {
+    return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (result.type === "forbidden") {
     return NextResponse.json(
-      { error: "Forbidden. Provide one of x-role=customer|vendor|courier headers." },
+      { error: "You are not allowed to set this status." },
       { status: 403 },
     );
   }
 
-  const { id } = await params;
-  const body = (await request.json()) as { status?: OrderStatus };
-  if (!body.status || !validStatuses.includes(body.status)) {
+  if (result.type === "invalid_transition") {
     return NextResponse.json(
-      { error: "Invalid status value." },
+      {
+        error: `Invalid status transition from ${result.currentStatus} to ${body.status}.`,
+      },
       { status: 400 },
     );
   }
 
-  const updatedOrder = updateOrderStatus(id, body.status);
-  if (!updatedOrder) {
-    return NextResponse.json({ error: "Order not found." }, { status: 404 });
-  }
-
   return NextResponse.json({
     message: "Order status updated.",
-    updatedBy: role,
-    item: updatedOrder,
+    previousStatus: result.previousStatus,
+    nextStatus: result.nextStatus,
+    item: result.order,
   });
 }
